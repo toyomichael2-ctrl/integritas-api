@@ -7,13 +7,38 @@ from django.conf import settings
 from .models import Enrollment, Transaction, RefundRequest
 from .serializers import EnrollmentSerializer, TransactionSerializer, RefundRequestSerializer
 from courses.models import Course
-from authentication.permissions import IsAdminRole
+from authentication.permissions import IsAdminRole, IsStaffRole, is_staff_member
+from decimal import Decimal
+from urllib.parse import urlparse
+
+# Sites Paystack may send a payer back to after checkout
+RETURN_HOSTS = {
+    'theintegritas.org', 'www.theintegritas.org',
+    'integritas-phi.vercel.app',
+    'integritas-site.intelligensys.workers.dev',
+    'localhost', '127.0.0.1',
+}
+DEFAULT_RETURN_ORIGIN = 'https://www.theintegritas.org'
+
+
+def safe_return_url(url, path):
+    """The caller's return address when it points at one of our sites; otherwise the main site."""
+    try:
+        parsed = urlparse(url or '')
+        host = (parsed.hostname or '').lower()
+        if parsed.scheme in ('https', 'http') and (host in RETURN_HOSTS or host.endswith('.theintegritas.org')):
+            return url
+    except ValueError:
+        pass
+    return f"{DEFAULT_RETURN_ORIGIN}{path}"
 
 class InitiateEnrollmentView(views.APIView):
     def post(self, request):
         course_slug = request.data.get('course_slug')
         try:
             course = Course.objects.get(slug=course_slug)
+            if course.status != 'published' and not is_staff_member(request.user):
+                raise Course.DoesNotExist
         except Course.DoesNotExist:
             return Response({'message': 'Course not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -55,9 +80,7 @@ class InitiateEnrollmentView(views.APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
             
-        callback_url = request.data.get('callback_url')
-        if not callback_url:
-            callback_url = f"{request.scheme}://{request.get_host()}/enrolment/return"
+        callback_url = safe_return_url(request.data.get('callback_url'), '/enrolment/return')
             
         paystack_url = "https://api.paystack.co/transaction/initialize"
         headers = {
@@ -107,7 +130,7 @@ class VerifyEnrollmentView(views.APIView):
     def post(self, request):
         reference = request.data.get('reference')
         try:
-            transaction = Transaction.objects.get(reference=reference)
+            transaction = Transaction.objects.get(reference=reference, user=request.user)
         except Transaction.DoesNotExist:
             return Response({'message': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)
             
@@ -138,7 +161,18 @@ class VerifyEnrollmentView(views.APIView):
             res = requests.get(paystack_url, headers=headers, timeout=15)
             res_data = res.json()
             if res.status_code == 200 and res_data.get('status') is True:
-                paystack_status = res_data['data']['status']
+                paid = res_data['data']
+                paystack_status = paid.get('status')
+                # Paystack reports kobo; the payment must cover the amount this transaction was opened for
+                paid_enough = (
+                    Decimal(str(paid.get('amount') or 0)) >= transaction.amount * 100
+                    and str(paid.get('currency') or 'NGN').upper() == 'NGN'
+                )
+                if paystack_status == 'success' and not paid_enough:
+                    return Response({
+                        'status': 'failed',
+                        'message': 'The amount paid does not match this enrolment. Contact support with your payment reference.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
                 if paystack_status == 'success':
                     transaction.status = 'success'
                     transaction.save()
@@ -196,7 +230,7 @@ class ExpertCourseEnrolView(views.APIView):
 
     def post(self, request, course_slug):
         try:
-            course = Course.objects.get(slug=course_slug, track='experta')
+            course = Course.objects.get(slug=course_slug, track='experta', status='published')
         except Course.DoesNotExist:
             return Response({'message': 'Course not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -232,7 +266,7 @@ class ExpertCourseEnrolView(views.APIView):
 
 
 class AdminEnrollmentsView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffRole]
 
     def get(self, request):
         enrollments = Enrollment.objects.all()

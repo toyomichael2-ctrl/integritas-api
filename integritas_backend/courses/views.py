@@ -7,9 +7,10 @@ from rest_framework.decorators import action
 from django.utils import timezone
 from .models import Course, Module, Lesson, Category, ProjectSubmission, ProjectSubmissionFile
 
-from .serializers import CourseSerializer, ModuleSerializer, LessonSerializer
+from .serializers import CourseSerializer, ModuleSerializer, LessonSerializer, PublicTutorSerializer
 from .ai_utils import extract_text_from_pdf, parse_outline_with_gemini
-from authentication.permissions import IsAdminRole
+from authentication.permissions import IsAdminRole, IsAdminOrTutorRole, ReadOnlyOrAdmin, is_admin, is_tutor
+from .access import sees_everything, can_manage_lesson, lesson_by_key, course_by_key, lesson_access
 
 
 def _cloudinary_media_enabled():
@@ -41,10 +42,21 @@ def _save_uploaded_media(path, uploaded_file, resource_type='image'):
     return storage.url(filename)
 
 
+def _staff_context(request):
+    """Full lesson data (media, drafts, tutor contact) for staff and tutors; the public view for everyone else."""
+    user = getattr(request, 'user', None)
+    return {'request': request, 'full': sees_everything(user) or is_tutor(user)}
+
+
 class CourseViewSet(viewsets.ModelViewSet):
     queryset = Course.objects.all()
     serializer_class = CourseSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [ReadOnlyOrAdmin]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context.update(_staff_context(self.request))
+        return context
 
     @action(detail=True, methods=['post'])
     def publish(self, request, pk=None):
@@ -77,6 +89,10 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        user = self.request.user
+        if not (sees_everything(user) or is_tutor(user)):
+            # Visitors and learners see published courses only
+            queryset = queryset.filter(status='published')
         
         # Track filter
         track = self.request.query_params.get('track', None) or self.request.query_params.get('type', None)
@@ -157,44 +173,56 @@ class CourseViewSet(viewsets.ModelViewSet):
 from rest_framework import views, status
 from django.shortcuts import get_object_or_404
 
+
+def _forbidden(message='Only administrators can do this.'):
+    return Response({'message': message}, status=status.HTTP_403_FORBIDDEN)
+
+
 class ModuleDetailView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    """Course structure management. Reading: admins, support and tutors. Changing: admins."""
+    permission_classes = [IsAdminOrTutorRole]
 
     def get(self, request, module_id):
         module = get_object_or_404(Module, id=module_id)
-        return Response(ModuleSerializer(module).data)
+        return Response(ModuleSerializer(module, context=_staff_context(request)).data)
 
     def patch(self, request, module_id):
+        if not is_admin(request.user):
+            return _forbidden()
         module = get_object_or_404(Module, id=module_id)
-        serializer = ModuleSerializer(module, data=request.data, partial=True)
+        serializer = ModuleSerializer(module, data=request.data, partial=True, context=_staff_context(request))
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, module_id):
+        if not is_admin(request.user):
+            return _forbidden()
         module = get_object_or_404(Module, id=module_id)
         module.delete()
         return Response({'success': True}, status=status.HTTP_200_OK)
 
 class CourseModulesView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminOrTutorRole]
 
     def get(self, request, course_id):
         course = get_object_or_404(Course, id=course_id)
         modules = course.modules.all().order_by('order')
-        return Response(ModuleSerializer(modules, many=True).data)
+        return Response(ModuleSerializer(modules, many=True, context=_staff_context(request)).data)
 
     def post(self, request, course_id):
+        if not is_admin(request.user):
+            return _forbidden()
         course = get_object_or_404(Course, id=course_id)
-        serializer = ModuleSerializer(data=request.data)
+        serializer = ModuleSerializer(data=request.data, context=_staff_context(request))
         if serializer.is_valid():
             serializer.save(course=course)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class CourseModulesReorderView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminRole]
 
     def post(self, request, course_id):
         course = get_object_or_404(Course, id=course_id)
@@ -204,18 +232,18 @@ class CourseModulesReorderView(views.APIView):
         return Response({'success': True}, status=status.HTTP_200_OK)
 
 class ModuleLessonsView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminRole]
 
     def post(self, request, module_id):
         module = get_object_or_404(Module, id=module_id)
-        serializer = LessonSerializer(data=request.data)
+        serializer = LessonSerializer(data=request.data, context=_staff_context(request))
         if serializer.is_valid():
             serializer.save(module=module)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class ModuleLessonsReorderView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminRole]
 
     def post(self, request, module_id):
         module = get_object_or_404(Module, id=module_id)
@@ -225,48 +253,59 @@ class ModuleLessonsReorderView(views.APIView):
         return Response({'success': True}, status=status.HTTP_200_OK)
 
 class LessonDetailView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    """Reading: admins, support and tutors. Changing: admins, or the tutor assigned to the lesson
+    (who may edit its content but not reassign or publish it). Deleting: admins."""
+    permission_classes = [IsAdminOrTutorRole]
 
     def get(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
-        return Response(LessonSerializer(lesson).data)
+        return Response(LessonSerializer(lesson, context=_staff_context(request)).data)
 
     def patch(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
-        serializer = LessonSerializer(lesson, data=request.data, partial=True)
+        if not can_manage_lesson(request.user, lesson):
+            return _forbidden('Only administrators and the tutor assigned to this lesson can change it.')
+        data = request.data
+        if not is_admin(request.user):
+            data = {k: v for k, v in data.items() if k not in ('assigned_tutor_id', 'status')}
+        serializer = LessonSerializer(lesson, data=data, partial=True, context=_staff_context(request))
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, lesson_id):
+        if not is_admin(request.user):
+            return _forbidden()
         lesson = get_object_or_404(Lesson, id=lesson_id)
         lesson.delete()
         return Response({'success': True}, status=status.HTTP_200_OK)
 
 class LessonPublishView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminRole]
 
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
         lesson.status = 'published'
         lesson.save()
-        return Response(LessonSerializer(lesson).data, status=status.HTTP_200_OK)
+        return Response(LessonSerializer(lesson, context=_staff_context(request)).data, status=status.HTTP_200_OK)
 
 class LessonUnpublishView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminRole]
 
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
         lesson.status = 'draft'
         lesson.save()
-        return Response(LessonSerializer(lesson).data, status=status.HTTP_200_OK)
+        return Response(LessonSerializer(lesson, context=_staff_context(request)).data, status=status.HTTP_200_OK)
 
 class LessonVideoUploadView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminOrTutorRole]
 
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
+        if not can_manage_lesson(request.user, lesson):
+            return _forbidden('Only administrators and the tutor assigned to this lesson can change it.')
 
         # 1. Try to read as a pre-uploaded Cloudinary URL (new flow)
         video_url = (request.data.get('video_url') or '').strip()
@@ -292,15 +331,17 @@ class LessonVideoUploadView(views.APIView):
         if public_id and hasattr(lesson, 'video_public_id'):
             lesson.video_public_id = public_id
         lesson.save()
-        return Response(LessonSerializer(lesson).data, status=status.HTTP_200_OK)
+        return Response(LessonSerializer(lesson, context=_staff_context(request)).data, status=status.HTTP_200_OK)
 
 
 
 class LessonMaterialUploadView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminOrTutorRole]
 
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, id=lesson_id)
+        if not can_manage_lesson(request.user, lesson):
+            return _forbidden('Only administrators and the tutor assigned to this lesson can change it.')
 
         # 1. Try to read as a pre-uploaded Cloudinary URL (new flow)
         material_url = (request.data.get('material_url') or '').strip()
@@ -327,12 +368,13 @@ class LessonMaterialUploadView(views.APIView):
 
         lesson.material_url = material_url
         lesson.save()
-        return Response(LessonSerializer(lesson).data, status=status.HTTP_200_OK)
+        return Response(LessonSerializer(lesson, context=_staff_context(request)).data, status=status.HTTP_200_OK)
+
 
 
 
 class CategoryListView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [ReadOnlyOrAdmin]
 
     def get(self, request):
         queryset = Category.objects.all()
@@ -391,7 +433,7 @@ class CategoryListView(views.APIView):
         }, status=status.HTTP_201_CREATED)
 
 class CategoryDetailView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [ReadOnlyOrAdmin]
 
     def get(self, request, category_id):
         cat = get_object_or_404(Category, id=category_id)
@@ -473,6 +515,9 @@ class LearnerCourseProjectView(views.APIView):
 
     def post(self, request, course_slug):
         course = get_object_or_404(Course, slug=course_slug)
+        from enrollments.models import Enrollment
+        if not (sees_everything(request.user) or Enrollment.objects.filter(user=request.user, course=course, status='active').exists()):
+            return Response({'message': 'Enrol in this course to submit its project.'}, status=status.HTTP_403_FORBIDDEN)
         description = request.data.get('description', '')
         
         sub, created = ProjectSubmission.objects.update_or_create(
@@ -719,51 +764,54 @@ class LearnerCourseProgressView(views.APIView):
 
 class LearnerLessonDetailView(views.APIView):
     """
-    GET /learner/lessons/{slug}
-    Returns details of the specified lesson by slug, including quiz availability.
+    GET /learner/lessons/{id or slug}
+    The lesson with its video and study documents, for a learner with an active enrolment in the
+    course (and, for the Exemplar Series, a completed Foundational Track). Others get 403.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, lesson_slug):
-        lesson = get_object_or_404(Lesson, slug=lesson_slug)
-        serializer = LessonSerializer(lesson)
-        data = serializer.data
-        
-        # Check if there is a quiz
-        has_quiz = False
-        try:
-            has_quiz = hasattr(lesson, 'quiz') and lesson.quiz is not None
-        except Exception:
-            pass
-        data['has_quiz'] = has_quiz
-        
+        lesson = lesson_by_key(lesson_slug)
+        allowed, reason = lesson_access(request.user, lesson)
+        if not allowed:
+            return Response({'message': reason}, status=status.HTTP_403_FORBIDDEN)
+        data = LessonSerializer(lesson, context={'request': request, 'full': True}).data
+        data.pop('assigned_tutor_id', None)
+        tutor = lesson.assigned_tutor
+        data['assigned_tutor'] = PublicTutorSerializer(tutor).data if tutor else None
+        course = lesson.module.course
+        data['course'] = {'id': course.id, 'slug': course.slug, 'title': course.title, 'track': course.track}
+        data['module'] = {'id': lesson.module.id, 'title': lesson.module.title}
+
+        quiz = getattr(lesson, 'quiz', None) if hasattr(lesson, 'quiz') else None
+        data['has_quiz'] = bool(quiz and quiz.questions.exists())
         return Response(data, status=status.HTTP_200_OK)
 
 
 class LearnerLessonPlaybackUrlView(views.APIView):
     """
-    GET /learner/lessons/{slug}/video/playback-url
-    Returns the video playback URL.
+    GET /learner/lessons/{id or slug}/video/playback-url
+    The lesson video's address, under the same access rule as the lesson.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, lesson_slug):
-        lesson = get_object_or_404(Lesson, slug=lesson_slug)
-        video_url = lesson.video_url
-        if not video_url and hasattr(lesson, 'video') and lesson.video:
-            video_url = lesson.video.url
-            
+        lesson = lesson_by_key(lesson_slug)
+        allowed, reason = lesson_access(request.user, lesson)
+        if not allowed:
+            return Response({'message': reason}, status=status.HTTP_403_FORBIDDEN)
+        video_url = lesson.video_url or ""
         return Response({
-            "url": video_url or "",
-            "playback_url": video_url or "",
-            "video_url": video_url or "",
+            "url": video_url,
+            "playback_url": video_url,
+            "video_url": video_url,
         }, status=status.HTTP_200_OK)
 
 
 class LearnerLessonPlaybackView(views.APIView):
     """
-    POST /learner/lessons/{slug}/video/playback
-    Mock-records the user's playback position.
+    POST /learner/lessons/{id or slug}/video/playback
+    Accepts the learner's playback position. Positions are not stored yet.
     """
     permission_classes = [permissions.IsAuthenticated]
 

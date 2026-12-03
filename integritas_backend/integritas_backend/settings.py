@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-default-key-for-dev-integritas-91283')
 
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '*').split(',')
 
@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'quizzes',
     'enrollments',
     'site_settings',
+    'certificates',
 ]
 
 MIDDLEWARE = [
@@ -139,7 +140,17 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
-    ]
+    ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    # Sign-in, registration and password-reset attempts per client address
+    'DEFAULT_THROTTLE_RATES': {
+        'auth': '60/hour',
+        'password_reset': '10/hour',
+    },
+    # Render sits in front of the app: the client address is the last X-Forwarded-For entry
+    'NUM_PROXIES': 1,
 }
 
 # CORS Settings
@@ -177,3 +188,6 @@ CLOUDINARY_API_KEY = os.getenv('CLOUDINARY_API_KEY', '')
 CLOUDINARY_API_SECRET = os.getenv('CLOUDINARY_API_SECRET', '')
 # Full URL string also supported: cloudinary://api_key:api_secret@cloud_name
 CLOUDINARY_URL = os.getenv('CLOUDINARY_URL', '')
+
+# Certificate fee in naira (0 issues certificates free on completion)
+CERTIFICATE_FEE = os.getenv('CERTIFICATE_FEE', '10000')

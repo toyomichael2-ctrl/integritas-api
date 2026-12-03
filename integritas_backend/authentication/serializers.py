@@ -7,7 +7,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = [
             'bio', 'location', 'organisation', 'job_title',
             'linkedin_url', 'twitter_url', 'website_url',
-            'avatar_url', 'is_verified',
+            'avatar_url', 'is_verified', 'is_publicly_verifiable',
             'country', 'state', 'city', 'address',
             'highest_education', 'skills',
             'bank_name', 'account_name', 'account_number'
@@ -33,6 +33,18 @@ class UserSerializer(serializers.ModelSerializer):
             'phone', 'profile', 'account_state', 'email_verified', 'email_verified_at',
             'roles', 'permissions', 'kyc_status', 'is_foundational_tutor', 'is_expert_tutor'
         ]
+
+    # Profile details also sit at the top level, where the Integritas site reads them
+    TOP_LEVEL_PROFILE = ('bio', 'location', 'organisation', 'job_title', 'linkedin_url', 'twitter_url',
+                         'website_url', 'avatar_url', 'country', 'state', 'city')
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        profile = getattr(instance, 'profile', None) if hasattr(instance, 'profile') else None
+        for field in self.TOP_LEVEL_PROFILE:
+            data[field] = getattr(profile, field, None) if profile else None
+        data['is_publicly_verifiable'] = profile.is_publicly_verifiable if profile else True
+        return data
 
     def get_role(self, obj):
         # Superusers automatically map as admin
@@ -96,6 +108,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'username': {'required': False, 'allow_blank': True}
         }
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        confirmation = self.initial_data.get('password_confirmation')
+        if confirmation is not None and confirmation != attrs.get('password'):
+            raise serializers.ValidationError({'password_confirmation': ['The two passwords do not match.']})
+        try:
+            validate_password(attrs.get('password') or '')
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({'password': list(e.messages)})
+        if User.objects.filter(email__iexact=attrs.get('email', '')).exists():
+            raise serializers.ValidationError({'email': ['An account with this email address already exists.']})
+        return attrs
 
     def create(self, validated_data):
         name = validated_data.pop('name', '')

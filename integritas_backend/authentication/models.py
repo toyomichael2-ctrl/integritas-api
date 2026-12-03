@@ -46,6 +46,9 @@ class Profile(models.Model):
     account_name = models.CharField(max_length=100, blank=True, null=True)
     account_number = models.CharField(max_length=100, blank=True, null=True)
 
+    # Whether anyone may confirm this learner's certificates on the public verification page
+    is_publicly_verifiable = models.BooleanField(default=True)
+
 
     def __str__(self):
         return f"Profile for {self.user.username}"
@@ -103,3 +106,16 @@ class AuditLog(models.Model):
 
 
 
+
+
+class PasswordResetCode(models.Model):
+    """A six-digit code emailed for a password reset. Only a hash of the code is stored."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_reset_codes')
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+
+    def __str__(self):
+        return f"Password reset code for {self.user.username} ({self.created_at:%Y-%m-%d %H:%M})"

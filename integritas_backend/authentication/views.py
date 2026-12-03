@@ -6,12 +6,15 @@ from django.contrib.auth import authenticate
 from django.shortcuts import get_object_or_404
 from .serializers import UserSerializer, RegisterSerializer, AuditLogSerializer
 from .models import User, Profile, TutorInvite, Notification, KycSubmission, AuditLog
-from .permissions import IsAdminRole
+from .permissions import IsAdminRole, IsStaffRole
+
+VALID_ROLES = {choice[0] for choice in User.ROLE_CHOICES}
 
 
 
 class LoginView(views.APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'auth'
 
     def post(self, request):
         username_input = request.data.get('username')
@@ -21,32 +24,6 @@ class LoginView(views.APIView):
         target_input = username_input or email_input
         if not target_input or not password:
             return Response({'message': 'Invalid credentials'}, status=status.HTTP_400_BAD_REQUEST)
-
-        from .models import User
-
-        # Ensure default admin user exists and is active in fresh databases
-        try:
-            admin_target = 'mail@fiscaltransparency.org'
-            admin_pwd = 'Integritas@7$'
-            target_clean = str(target_input).strip().lower()
-            if target_clean in (admin_target.lower(), 'admin_fiscal'):
-                admin_user = User.objects.filter(
-                    models.Q(email__iexact=admin_target) | models.Q(username__iexact='admin_fiscal')
-                ).first()
-                if not admin_user:
-                    admin_user = User.objects.create_superuser('admin_fiscal', admin_target, admin_pwd)
-                    admin_user.role = 'admin'
-                    admin_user.roles_list = ['admin']
-                    admin_user.is_active = True
-                    admin_user.save()
-                elif admin_user and password == admin_pwd:
-                    admin_user.set_password(admin_pwd)
-                    admin_user.is_active = True
-                    admin_user.role = 'admin'
-                    admin_user.roles_list = ['admin']
-                    admin_user.save()
-        except Exception as e:
-            print("Auto-seed notice:", e)
 
         username = target_input
 
@@ -76,6 +53,7 @@ class LoginView(views.APIView):
 
 class RegisterView(views.APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'auth'
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -101,6 +79,8 @@ class LogoutView(views.APIView):
             return Response({'message': 'Logout failed'}, status=status.HTTP_400_BAD_REQUEST)
 
 class AdminTutorsView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def get(self, request):
         queryset = User.objects.filter(role='tutor')
         q = request.query_params.get('q')
@@ -131,6 +111,8 @@ class AdminTutorsView(views.APIView):
         })
 
 class AdminTutorInvitesView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def get(self, request):
         invites = TutorInvite.objects.all().order_by('-created_at')
         data = [{
@@ -160,6 +142,8 @@ class AdminTutorInvitesView(views.APIView):
         }, status=status.HTTP_201_CREATED)
 
 class AdminTutorInviteRevokeView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def delete(self, request, invite_id):
         try:
             invite = TutorInvite.objects.get(id=invite_id)
@@ -174,6 +158,8 @@ class AdminTutorInviteRevokeView(views.APIView):
                 return Response({'message': 'Invite not found'}, status=status.HTTP_404_NOT_FOUND)
 
 class AdminFoundationalTutorsView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request):
         data = request.data
         email = data.get('email')
@@ -233,6 +219,8 @@ class AdminFoundationalTutorsView(views.APIView):
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 class AdminFoundationalTutorDetailView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def get(self, request, user_id):
         try:
             user = User.objects.get(id=user_id, role='tutor')
@@ -269,6 +257,8 @@ class AdminFoundationalTutorDetailView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminFoundationalTutorAvatarView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         try:
             user = User.objects.get(id=user_id, role='tutor')
@@ -290,6 +280,8 @@ class AdminFoundationalTutorAvatarView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminFoundationalTutorResetPasswordView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         try:
             user = User.objects.get(id=user_id, role='tutor')
@@ -305,6 +297,8 @@ class AdminFoundationalTutorResetPasswordView(views.APIView):
         return Response({'message': 'Password reset successfully'})
 
 class AdminStaffView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def get(self, request):
         queryset = User.objects.filter(models.Q(role__in=['admin', 'super_admin', 'support']) | models.Q(is_staff=True) | models.Q(is_superuser=True))
         
@@ -353,6 +347,8 @@ class AdminStaffView(views.APIView):
         phone = data.get('phone', '')
         bio = data.get('bio', '')
         role = data.get('role', 'admin')
+        if role not in VALID_ROLES:
+            return Response({'message': 'Unknown role'}, status=status.HTTP_400_BAD_REQUEST)
         
         if not email or not password:
             return Response({'message': 'Email and password are required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -395,6 +391,8 @@ class AdminStaffView(views.APIView):
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 class AdminStaffDetailView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def get(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         return Response(UserSerializer(user).data)
@@ -415,6 +413,8 @@ class AdminStaffDetailView(views.APIView):
             user.phone = data['phone']
             
         if 'role' in data:
+            if data['role'] not in VALID_ROLES:
+                return Response({'message': 'Unknown role'}, status=status.HTTP_400_BAD_REQUEST)
             user.role = data['role']
             
         user.save()
@@ -432,9 +432,13 @@ class AdminStaffDetailView(views.APIView):
         return Response({'success': True}, status=status.HTTP_200_OK)
 
 class AdminStaffRolesView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def patch(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         roles = request.data.get('roles', [])
+        if not isinstance(roles, list) or any(r not in VALID_ROLES for r in roles):
+            return Response({'message': 'Unknown role'}, status=status.HTTP_400_BAD_REQUEST)
         user.roles_list = roles
         if roles:
             user.role = roles[0]
@@ -442,6 +446,8 @@ class AdminStaffRolesView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminStaffPermissionsView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def patch(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         permissions = request.data.get('permissions', [])
@@ -450,6 +456,8 @@ class AdminStaffPermissionsView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminStaffResetPasswordView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         password = request.data.get('password')
@@ -460,6 +468,8 @@ class AdminStaffResetPasswordView(views.APIView):
         return Response({'message': 'Password reset successfully'})
 
 class AdminStaffSuspendView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         user.is_active = False
@@ -467,6 +477,8 @@ class AdminStaffSuspendView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminStaffUnsuspendView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         user.is_active = True
@@ -474,6 +486,8 @@ class AdminStaffUnsuspendView(views.APIView):
         return Response(UserSerializer(user).data)
 
 class AdminStaffAvatarView(views.APIView):
+    permission_classes = [IsAdminRole]
+
     def post(self, request, user_id):
         user = get_object_or_404(User, id=user_id)
         avatar_file = request.FILES.get('avatar')
@@ -536,7 +550,7 @@ class MyNotificationsReadAllView(views.APIView):
         return Response({'success': True})
 
 class SupportUsersView(views.APIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffRole]
 
     def get(self, request):
         queryset = User.objects.all()

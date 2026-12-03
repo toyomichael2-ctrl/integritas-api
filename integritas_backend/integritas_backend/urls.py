@@ -17,6 +17,7 @@ from authentication.views import (
     TutorEarningsView, AdminKycQueueView, AdminKycDetailView, AdminKycApproveView,
     AdminKycRejectView, AdminAuditLogsView
 )
+from authentication.account_views import PublicVerificationView
 from enrollments.views import (
     MyEnrollmentsView, MyTransactionsView, AdminEnrollmentsView,
     AdminTransactionsView, AdminTransactionDetailView, AdminTransactionManualRefundView,
@@ -66,6 +67,7 @@ urlpatterns = [
     path('api/v1/me/notifications/unread-count', MyNotificationsUnreadCountView.as_view(), name='my_notifications_unread_count'),
     path('api/v1/me/notifications/<int:notification_id>/read', MyNotificationsReadView.as_view(), name='my_notifications_read'),
     path('api/v1/me/notifications/read-all', MyNotificationsReadAllView.as_view(), name='my_notifications_read_all'),
+    path('api/v1/me/profile/public-verification', PublicVerificationView.as_view(), name='my_public_verification'),
     
     path('api/v1/enrolment/', include('enrollments.urls')),
     path('api/v1/support/users', SupportUsersView.as_view(), name='support_users'),
@@ -114,6 +116,9 @@ urlpatterns = [
     
     # Expert / Exemplar Series free enrolment
     path('api/v1/learner/expert-courses/<str:course_slug>/enrol', ExpertCourseEnrolView.as_view(), name='expert_course_enrol'),
+
+    # Certificates: the learner's own, and the public verification check
+    path('api/v1/', include('certificates.urls')),
 
     # Site-wide settings (hero video, etc.)
     path('api/v1/site/', include('site_settings.urls')),

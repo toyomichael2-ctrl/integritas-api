@@ -4,16 +4,28 @@ from django.shortcuts import get_object_or_404
 from .models import Quiz, Question, Option, Attempt
 from courses.models import Lesson
 from .serializers import QuizSerializer, QuestionSerializer, AttemptSerializer
+from authentication.permissions import IsAdminOrTutorRole
+from courses.access import can_manage_lesson, lesson_access, lesson_by_key
+from django.utils import timezone
+
+
+def _cannot_manage():
+    return Response({'message': 'Only administrators and the tutor assigned to this lesson can manage its assessment.'},
+                    status=status.HTTP_403_FORBIDDEN)
 
 class AdminQuizQuestionsView(views.APIView):
     """
     Handles GET /api/v1/admin/lesson-versions/{lesson_id}/cbt-questions
     Handles POST /api/v1/admin/lesson-versions/{lesson_id}/cbt-questions
     """
+    permission_classes = [IsAdminOrTutorRole]
+
     # Simply using lesson_id directly instead of lesson_version_id
     def get(self, request, lesson_id):
         # Find or create quiz for the lesson
         lesson = get_object_or_404(Lesson, pk=lesson_id)
+        if not can_manage_lesson(request.user, lesson):
+            return _cannot_manage()
         quiz, _ = Quiz.objects.get_or_create(lesson=lesson)
         questions = quiz.questions.all()
         # Formulate mapping structure matching the frontend expectations
@@ -30,9 +42,15 @@ class AdminQuizQuestionsView(views.APIView):
 
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, pk=lesson_id)
+        if not can_manage_lesson(request.user, lesson):
+            return _cannot_manage()
         quiz, _ = Quiz.objects.get_or_create(lesson=lesson)
         
         prompt = request.data.get('prompt')
+        options_in = request.data.get('options', [])
+        if not prompt or not isinstance(options_in, list) or len(options_in) < 2 or not any(o.get('is_correct') for o in options_in if isinstance(o, dict)):
+            return Response({'message': 'A question needs a prompt, at least two options and one correct option.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         points = request.data.get('points', 1)
         options_data = request.data.get('options', [])
 
@@ -55,8 +73,12 @@ class AdminCbtQuestionDeleteView(views.APIView):
     """
     Handles DELETE /api/v1/admin/cbt-questions/{question_id}
     """
+    permission_classes = [IsAdminOrTutorRole]
+
     def delete(self, request, question_id):
         question = get_object_or_404(Question, pk=question_id)
+        if not can_manage_lesson(request.user, question.quiz.lesson):
+            return _cannot_manage()
         question.delete()
         return Response({'success': True}, status=status.HTTP_200_OK)
 
@@ -66,7 +88,12 @@ class QuizAttemptView(views.APIView):
     """
     def post(self, request, lesson_id):
         lesson = get_object_or_404(Lesson, pk=lesson_id)
+        allowed, reason = lesson_access(request.user, lesson)
+        if not allowed:
+            return Response({'message': reason}, status=status.HTTP_403_FORBIDDEN)
         quiz = get_object_or_404(Quiz, lesson=lesson)
+        if not quiz.questions.exists():
+            return Response({'message': 'This lesson has no assessment yet.'}, status=status.HTTP_404_NOT_FOUND)
         
         answers = request.data.get('answers', {}) # format: {question_id: option_id}
         total_points = 0
@@ -83,14 +110,15 @@ class QuizAttemptView(views.APIView):
                 except Option.DoesNotExist:
                     pass
 
-        score_percentage = int((score_points / total_points) * 100) if total_points > 0 else 100
-        passed = score_percentage >= quiz.passing_score
+        score_percentage = int((score_points / total_points) * 100) if total_points > 0 else 0
+        passed = total_points > 0 and score_percentage >= quiz.passing_score
         
         attempt = Attempt.objects.create(
             user=request.user,
             quiz=quiz,
             score=score_percentage,
-            passed=passed
+            passed=passed,
+            submitted_at=timezone.now()
         )
         
         return Response({
@@ -107,13 +135,15 @@ class LearnerStartAttemptView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, lesson_slug):
-        if str(lesson_slug).isdigit():
-            lesson = get_object_or_404(Lesson, pk=lesson_slug)
-        else:
-            lesson = get_object_or_404(Lesson, slug=lesson_slug)
+        lesson = lesson_by_key(lesson_slug)
+        allowed, reason = lesson_access(request.user, lesson)
+        if not allowed:
+            return Response({'message': reason}, status=status.HTTP_403_FORBIDDEN)
 
-        quiz, _ = Quiz.objects.get_or_create(lesson=lesson)
-        questions = list(quiz.questions.all())
+        quiz = Quiz.objects.filter(lesson=lesson).first()
+        questions = list(quiz.questions.all()) if quiz else []
+        if not questions:
+            return Response({'message': 'This lesson has no assessment yet.'}, status=status.HTTP_404_NOT_FOUND)
         random.shuffle(questions)
 
         questions_payload = []
@@ -186,8 +216,14 @@ class LearnerSubmitAttemptView(views.APIView):
 
     def post(self, request, attempt_id):
         attempt = get_object_or_404(Attempt, pk=attempt_id, user=request.user)
+        if attempt.submitted_at:
+            return Response({'message': 'This attempt has already been submitted. Start a new attempt to try again.',
+                             'id': attempt.id, 'passed': attempt.passed, 'score': attempt.score},
+                            status=status.HTTP_409_CONFLICT)
         quiz = attempt.quiz
         answers_indices = request.data.get('answers', [])
+        if not isinstance(answers_indices, list):
+            answers_indices = []
         
         total_points = 0
         score_points = 0
@@ -201,7 +237,10 @@ class LearnerSubmitAttemptView(views.APIView):
                 total_points += question.points
                 
                 if idx < len(answers_indices):
-                    selected_opt_idx = answers_indices[idx]
+                    try:
+                        selected_opt_idx = int(answers_indices[idx])
+                    except (TypeError, ValueError):
+                        selected_opt_idx = -1
                     if 0 <= selected_opt_idx < len(opt_ids):
                         selected_option_id = opt_ids[selected_opt_idx]
                         option = Option.objects.filter(pk=selected_option_id, question=question).first()
@@ -210,11 +249,12 @@ class LearnerSubmitAttemptView(views.APIView):
             except Question.DoesNotExist:
                 pass
 
-        score_percentage = int((score_points / total_points) * 100) if total_points > 0 else 100
-        passed = score_percentage >= quiz.passing_score
+        score_percentage = int((score_points / total_points) * 100) if total_points > 0 else 0
+        passed = total_points > 0 and score_percentage >= quiz.passing_score
         
         attempt.score = score_percentage
         attempt.passed = passed
+        attempt.submitted_at = timezone.now()
         attempt.save()
 
         # Find next lesson

@@ -31,6 +31,7 @@ class Attempt(models.Model):
     score = models.IntegerField()  # percentage scored
     passed = models.BooleanField(default=False)
     questions_data = models.JSONField(default=list)
+    submitted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

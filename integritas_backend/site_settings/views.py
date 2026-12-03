@@ -87,7 +87,7 @@ class CloudinarySignatureView(views.APIView):
         resource_type  — 'video' (default) | 'raw' (PDF/docs) | 'image'
         folder         — Cloudinary folder (default: 'integritas/hero')
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAdminOrTutorRole]
 
 
     def get(self, request):
