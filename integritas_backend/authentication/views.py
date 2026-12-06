@@ -43,6 +43,8 @@ class LoginView(views.APIView):
 
         user = authenticate(username=username, password=password)
         if user:
+            from django.contrib.auth.models import update_last_login
+            update_last_login(None, user)
             token, _ = Token.objects.get_or_create(user=user)
             return Response({
                 'token': token.key,

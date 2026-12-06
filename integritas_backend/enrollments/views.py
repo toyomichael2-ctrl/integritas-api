@@ -212,8 +212,17 @@ class VerifyEnrollmentView(views.APIView):
 
 class MyEnrollmentsView(views.APIView):
     def get(self, request):
-        enrollments = Enrollment.objects.filter(user=request.user)
-        return Response(EnrollmentSerializer(enrollments, many=True).data)
+        from records.progress import summary
+        enrollments = Enrollment.objects.filter(user=request.user).select_related('course')
+        data = EnrollmentSerializer(enrollments, many=True).data
+        for item, e in zip(data, enrollments):
+            # Progress is the share of assessed lessons passed, the same measure the admin records use
+            s = summary(request.user, e.course)
+            item['progress_percent'] = s['percent'] or 0
+            item['lessons_completed'] = s['assessments_passed']
+            item['total_lessons'] = s['assessed_lessons']
+            item['complete'] = s['complete']
+        return Response(data)
 
 class MyTransactionsView(views.APIView):
     def get(self, request):

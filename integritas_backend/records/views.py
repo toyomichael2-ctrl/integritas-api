@@ -56,8 +56,9 @@ class SummaryView(views.APIView):
         certs_paid = Certificate.objects.filter(paid_at__isnull=False)
         by_role = {}
         for u in users.only('role', 'roles_list', 'is_superuser'):
-            for r in _roles(u) or ['learner']:
-                by_role[r] = by_role.get(r, 0) + 1
+            # each account counted once, under its main role
+            r = (_roles(u) or ['learner'])[0]
+            by_role[r] = by_role.get(r, 0) + 1
         return Response({
             'accounts': users.count(),
             'accounts_by_role': by_role,

@@ -104,3 +104,11 @@ class RecordsChecks(TestCase):
         ProjectSubmission.objects.create(user=self.ada, course=self.course, status='passed', score_percent=75)
         c = self.client_for(self.admin).get(API + '/students').json()['data'][0]['courses'][0]
         self.assertTrue(c['complete'])
+
+
+    def test_learner_progress_matches_records(self):
+        c = self.client_for(self.ada)
+        p = c.get(f'/api/v1/learner/courses/{self.course.slug}/progress').json()
+        self.assertEqual((p['progress_percent'], p['lessons_completed'], p['total_lessons'], p['complete']), (50, 1, 2, False))
+        e = c.get('/api/v1/me/enrolments').json()[0]
+        self.assertEqual((e['progress_percent'], e['complete']), (50, False))

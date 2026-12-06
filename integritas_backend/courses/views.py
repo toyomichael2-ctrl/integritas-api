@@ -707,8 +707,8 @@ class LearnerCourseProgressView(views.APIView):
                     if f_lesson_ids:
                         passed_quizzes_count = Quiz.objects.filter(
                             lesson_id__in=f_lesson_ids,
-                            attempts__user=request.user,
-                            attempts__passed=True
+                            attempt__user=request.user,
+                            attempt__passed=True
                         ).distinct().count()
                         total_quizzes_count = Quiz.objects.filter(lesson_id__in=f_lesson_ids).count()
                         if total_quizzes_count > 0 and passed_quizzes_count >= total_quizzes_count:
@@ -743,15 +743,18 @@ class LearnerCourseProgressView(views.APIView):
         if course.track == 'experta' and not foundational_completed:
             has_access = False
 
-        progress_percent = 100 if is_active and total_lessons > 0 else 0
+        # Progress is the share of assessed lessons the learner has passed
+        from records.progress import summary
+        s = summary(request.user, course)
 
         return Response({
             'is_enrolled': True,
             'has_access': has_access,
             'status': enrollment.status,
-            'progress_percent': progress_percent,
-            'lessons_completed': total_lessons if is_active else 0,
-            'total_lessons': total_lessons,
+            'progress_percent': s['percent'] or 0,
+            'lessons_completed': s['assessments_passed'],
+            'total_lessons': s['assessed_lessons'],
+            'complete': s['complete'],
             'course': {'id': course.id, 'slug': course.slug, 'title': course.title, 'track': course.track, 'price': str(course.price)},
             'enrolment': {
                 'id': enrollment.id,
