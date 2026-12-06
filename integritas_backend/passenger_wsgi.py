@@ -1,8 +1,12 @@
 import os
 import sys
 
-# Add the application directory to the Python path
+# cPanel Passenger starts this file with the system Python; switch to the
+# app's own virtualenv (Python 3.12) before Django is imported.
+INTERP = os.environ.get('INTEGRITAS_PYTHON', os.path.expanduser('~/integritas-venv/bin/python3'))
+if os.path.exists(INTERP) and os.path.realpath(sys.executable) != os.path.realpath(INTERP):
+    os.execl(INTERP, INTERP, *sys.argv)
+
 sys.path.insert(0, os.path.dirname(__file__))
 
-# Import the WSGI application from Django
-from integritas_backend.wsgi import application
+from integritas_backend.wsgi import application  # noqa: E402
