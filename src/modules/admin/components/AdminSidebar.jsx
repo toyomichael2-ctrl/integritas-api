@@ -86,6 +86,7 @@ const AdminSidebar = ({
         },
         { path: '/admin/kycreview', label: 'KYC Review', icon: <VerifiedUserOutlined sx={{ fontSize: 22 }} /> },
         { path: '/admin/project-submissions', label: 'Project Submissions', icon: <AssignmentOutlined sx={{ fontSize: 22 }} /> },
+        { path: '/records/', label: 'Records', icon: <BarChartOutlined sx={{ fontSize: 22 }} />, external: true },
         { path: '/admin/transactions', label: 'Transactions', icon: <ReceiptLongOutlined sx={{ fontSize: 22 }} /> },
         { path: '/admin/audit-logs', label: 'Audit Logs', icon: <HistoryOutlined sx={{ fontSize: 22 }} /> },
         // { path: '/admin/analytics', label: 'Analytics', icon: <BarChartOutlined sx={{ fontSize: 22 }} /> },
@@ -102,6 +103,8 @@ const AdminSidebar = ({
     const handleNavClick = (item) => {
         if (item.children) {
             setOpenSubmenu(openSubmenu === item.label ? '' : item.label);
+        } else if (item.external) {
+            window.location.assign(item.path);
         } else {
             navigate(item.path);
             if (isMobile) {

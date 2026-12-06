@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Records · Integritas Admin</title>
+<style>
+  :root {
+    --ink: #10201e; --ink-2: #4b5d5b; --ink-3: #7c8b89; --line: #e3e9e8; --mist: #f4f7f7; --card: #fff;
+    --teal: #17867f; --teal-ink: #0b2f2c; --ok: #157a4a; --ok-bg: #e7f5ee; --warn: #9a6200; --warn-bg: #fdf3e1;
+    --bad: #b3261e; --bad-bg: #fbeaea; --muted-bg: #eef2f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--mist); }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; cursor: pointer; }
+  header.top { background: var(--teal-ink); color: #fff; }
+  header.top .in { max-width: 1320px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  header.top .brand { font: 600 15px/1 Georgia, "Times New Roman", serif; letter-spacing: .14em; }
+  header.top nav { display: flex; gap: 20px; font-size: 13.5px; }
+  header.top nav a { color: rgba(255,255,255,.78); }
+  header.top nav a:hover { color: #fff; text-decoration: none; }
+  main { max-width: 1320px; margin: 0 auto; padding: 28px; }
+  h1 { font: 600 26px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; letter-spacing: -.01em; }
+  h2 { font: 600 18px/1.3 Georgia, "Times New Roman", serif; margin: 0; }
+  .sub { color: var(--ink-2); margin: 0 0 22px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 26px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .tile span { display: block; color: var(--ink-2); font-size: 12.5px; }
+  .tile b { display: block; font-size: 22px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile small { color: var(--ink-3); font-size: 12px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .tabs a { padding: 10px 14px; color: var(--ink-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs a:hover { text-decoration: none; color: var(--ink); }
+  .tabs a.on { color: var(--teal); border-color: var(--teal); }
+  .tabs a i { font-style: normal; color: var(--ink-3); font-size: 12px; margin-left: 6px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .bar input, .bar select { height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; background: #fff; font: inherit; color: var(--ink); }
+  .bar input { flex: 1 1 260px; max-width: 380px; }
+  .bar .count { color: var(--ink-3); font-size: 13px; margin-left: auto; }
+  .btn { height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 500; }
+  .btn:hover { border-color: var(--teal); color: var(--teal); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+  td.wrap { white-space: normal; min-width: 180px; }
+  th { background: #fafcfc; color: var(--ink-2); font-weight: 600; font-size: 12.5px; position: sticky; top: 0; cursor: pointer; user-select: none; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th[data-dir="asc"]::after { content: " ↑"; } th[data-dir="desc"]::after { content: " ↓"; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.link { cursor: pointer; }
+  tbody tr.link:hover { background: #f7fbfa; }
+  .muted { color: var(--ink-3); }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--muted-bg); color: var(--ink-2); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.warn { background: var(--warn-bg); color: var(--warn); } .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .prog { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+  .prog .track { flex: 1; height: 6px; border-radius: 6px; background: var(--muted-bg); overflow: hidden; }
+  .prog .track i { display: block; height: 100%; background: var(--teal); }
+  .prog span { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--ink-2); min-width: 92px; }
+  .course-line + .course-line { margin-top: 8px; }
+  .note { padding: 40px 24px; text-align: center; color: var(--ink-2); }
+  .note h2 { margin-bottom: 8px; }
+  .back { display: inline-block; margin-bottom: 14px; font-size: 13.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+  .card .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 14px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 24px; }
+  .facts div span { display: block; color: var(--ink-3); font-size: 12px; }
+  .facts div b { font-weight: 600; }
+  .module { margin-top: 14px; }
+  .module h3 { font-size: 13.5px; margin: 0 0 6px; color: var(--ink-2); font-weight: 600; }
+  .loading { padding: 60px 24px; text-align: center; color: var(--ink-3); }
+  @media (max-width: 700px) { main { padding: 18px; } header.top .in { padding: 12px 18px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <span class="brand">INTEGRITAS</span>
+    <nav><a href="/admin">Admin</a><a href="https://www.theintegritas.org">Website</a></nav>
+  </div>
+</header>
+<main id="app"><div class="loading">Loading records…</div></main>
+
+<script>
+(() => {
+  const API = "https://integritas-api.onrender.com/api/v1/admin/records";
+  const app = document.getElementById("app");
+  const state = { summary: null, accounts: null, payments: null, students: null, sort: {}, q: {}, f: {} };
+
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const token = () => { try { return JSON.parse(localStorage.getItem("user") || "null")?.token || null; } catch { return null; } };
+  const naira = (v) => v == null || v === "" ? "" : "₦" + Number(v).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const when = (v) => v ? new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }) + " WAT" : "";
+  const day = (v) => v ? new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }) : "";
+  const title = (s) => String(s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const none = (text = "Not recorded") => `<span class="muted">${text}</span>`;
+
+  async function get(path) {
+    const t = token();
+    if (!t) throw Object.assign(new Error("signin"), { code: 401 });
+    const r = await fetch(API + path, { headers: { Authorization: "Bearer " + t, Accept: "application/json" } });
+    if (!r.ok) throw Object.assign(new Error("http"), { code: r.status });
+    return r.json();
+  }
+
+  function failure(e) {
+    if (e.code === 401) return `<div class="panel note"><h2>Sign In Required</h2><p>Sign in to the admin app first, then open Records again.</p><p><a class="btn" href="/login">Go To Sign In</a></p></div>`;
+    if (e.code === 403) return `<div class="panel note"><h2>Administrators Only</h2><p>Your account does not have access to the records.</p></div>`;
+    return `<div class="panel note"><h2>Records Could Not Be Loaded</h2><p>The server did not respond${e.code ? ` (error ${e.code})` : ""}. It can take up to a minute to wake; try again.</p><p><button class="btn" onclick="location.reload()">Try Again</button></p></div>`;
+  }
+
+  const chip = (s) => {
+    const k = String(s || "").toLowerCase();
+    const cls = ["success", "active", "issued", "passed", "complete"].includes(k) ? "ok"
+      : ["pending", "awaiting_payment", "submitted", "under_review", "in progress"].includes(k) ? "warn"
+      : ["failed", "cancelled", "revoked", "rejected", "suspended"].includes(k) ? "bad" : "";
+    return s ? `<span class="chip ${cls}">${esc(title(s))}</span>` : none();
+  };
+
+  const progressBar = (c) => {
+    if (!c.assessed_lessons) return none("No assessments yet");
+    const p = c.percent ?? 0;
+    return `<div class="prog"><div class="track"><i style="width:${p}%"></i></div><span>${p}% · ${c.assessments_passed} of ${c.assessed_lessons}</span></div>`;
+  };
+
+  // ---------- tables ----------
+  const views = {
+    accounts: {
+      label: "Accounts",
+      rows: () => state.accounts || [],
+      search: (r) => [r.name, r.email, r.phone].join(" "),
+      filter: { key: "role", label: "All Roles", options: () => [...new Set((state.accounts || []).flatMap((a) => a.roles.length ? a.roles : ["learner"]))].sort(),
+                test: (r, v) => (r.roles.length ? r.roles : ["learner"]).includes(v) },
+      cols: [
+        ["Name", (r) => r.name, (r) => esc(r.name)],
+        ["Email", (r) => r.email, (r) => esc(r.email)],
+        ["Phone", (r) => r.phone, (r) => r.phone ? esc(r.phone) : none()],
+        ["Roles", (r) => r.roles.join(", "), (r) => r.roles.length ? r.roles.map((x) => `<span class="chip">${esc(title(x))}</span>`).join(" ") : `<span class="chip">Learner</span>`],
+        ["Status", (r) => r.is_active ? "Active" : "Suspended", (r) => chip(r.is_active ? "active" : "suspended")],
+        ["Enrolments", (r) => r.enrolments ?? 0, (r) => r.enrolments ?? 0, "num"],
+        ["Joined", (r) => r.date_joined, (r) => day(r.date_joined)],
+        ["Last Sign-In", (r) => r.last_login || "", (r) => r.last_login ? when(r.last_login) : none("Never")],
+      ],
+      csv: [["Name", (r) => r.name], ["Email", (r) => r.email], ["Phone", (r) => r.phone], ["Roles", (r) => r.roles.join("; ") || "learner"],
+            ["Status", (r) => r.is_active ? "Active" : "Suspended"], ["Enrolments", (r) => r.enrolments ?? 0], ["Joined", (r) => r.date_joined], ["Last Sign-In", (r) => r.last_login || ""]],
+      link: (r) => r.enrolments ? `#student/${r.id}` : null,
+    },
+    payments: {
+      label: "Payments",
+      rows: () => state.payments || [],
+      search: (r) => [r.reference, r.name, r.email, r.course].join(" "),
+      filter: { key: "status", label: "All Statuses", options: () => [...new Set((state.payments || []).map((p) => p.status))].sort(), test: (r, v) => r.status === v },
+      filter2: { key: "kind", label: "All Payment Types", options: () => ["enrolment", "certificate"], test: (r, v) => r.kind === v },
+      cols: [
+        ["Date", (r) => r.date, (r) => when(r.date)],
+        ["Reference", (r) => r.reference, (r) => `<code>${esc(r.reference)}</code>`],
+        ["Type", (r) => r.kind, (r) => r.kind === "certificate" ? "Certificate Fee" : "Enrolment Fee"],
+        ["Payer", (r) => r.name, (r) => `${esc(r.name)}<br><span class="muted">${esc(r.email)}</span>`],
+        ["Course", (r) => r.course, (r) => esc(r.course), null, "wrap"],
+        ["Amount", (r) => Number(r.amount), (r) => naira(r.amount), "num"],
+        ["Method", (r) => r.method, (r) => esc(r.method)],
+        ["Status", (r) => r.status, (r) => chip(r.status)],
+      ],
+      csv: [["Date", (r) => r.date], ["Reference", (r) => r.reference], ["Type", (r) => r.kind], ["Payer", (r) => r.name], ["Email", (r) => r.email],
+            ["Course", (r) => r.course], ["Amount", (r) => r.amount], ["Currency", (r) => r.currency], ["Method", (r) => r.method], ["Status", (r) => r.status]],
+      link: (r) => `#student/${r.user_id}`,
+    },
+    students: {
+      label: "Students",
+      rows: () => state.students || [],
+      search: (r) => [r.name, r.email, ...r.courses.map((c) => c.course)].join(" "),
+      filter: { key: "state", label: "All Progress", options: () => ["complete", "in progress", "not started"],
+                test: (r, v) => r.courses.some((c) => (c.complete ? "complete" : c.assessments_passed ? "in progress" : "not started") === v) },
+      cols: [
+        ["Student", (r) => r.name, (r) => `${esc(r.name)}<br><span class="muted">${esc(r.email)}</span>`],
+        ["Course", (r) => r.courses.map((c) => c.course).join(", "), (r) => r.courses.map((c) => `<div class="course-line">${esc(c.course)}</div>`).join(""), null, "wrap"],
+        ["Enrolment", (r) => r.courses.map((c) => c.enrolment_status).join(), (r) => r.courses.map((c) => `<div class="course-line">${chip(c.enrolment_status)}</div>`).join("")],
+        ["Progress", (r) => Math.max(...r.courses.map((c) => c.percent ?? -1)), (r) => r.courses.map((c) => `<div class="course-line">${progressBar(c)}</div>`).join("")],
+        ["Project", (r) => r.courses.map((c) => c.project?.status || "").join(), (r) => r.courses.map((c) => `<div class="course-line">${c.has_project ? (c.project ? chip(c.project.status) : none("Not submitted")) : none("None set")}</div>`).join("")],
+        ["Certificate", (r) => r.courses.map((c) => c.certificate || "").join(), (r) => r.courses.map((c) => `<div class="course-line">${c.certificate ? chip(c.certificate) : none("Not earned")}</div>`).join("")],
+        ["Last Activity", (r) => r.last_activity || "", (r) => r.last_activity ? when(r.last_activity) : none("No attempts yet")],
+      ],
+      csv: [["Student", (r) => r.name], ["Email", (r) => r.email], ["Phone", (r) => r.phone],
+            ["Courses", (r) => r.courses.map((c) => c.course).join("; ")],
+            ["Progress", (r) => r.courses.map((c) => c.assessed_lessons ? `${c.course}: ${c.percent}% (${c.assessments_passed}/${c.assessed_lessons})` : `${c.course}: no assessments`).join("; ")],
+            ["Complete", (r) => r.courses.map((c) => `${c.course}: ${c.complete ? "yes" : "no"}`).join("; ")],
+            ["Certificate", (r) => r.courses.map((c) => `${c.course}: ${c.certificate || "none"}`).join("; ")],
+            ["Last Activity", (r) => r.last_activity || ""]],
+      link: (r) => `#student/${r.id}`,
+    },
+  };
+
+  function filtered(name) {
+    const v = views[name], q = (state.q[name] || "").toLowerCase();
+    let rows = v.rows().filter((r) => !q || v.search(r).toLowerCase().includes(q));
+    for (const f of [v.filter, v.filter2].filter(Boolean)) {
+      const val = state.f[name + ":" + f.key];
+      if (val) rows = rows.filter((r) => f.test(r, val));
+    }
+    const s = state.sort[name];
+    if (s) {
+      const get = v.cols[s.i][1];
+      rows = [...rows].sort((a, b) => {
+        const x = get(a), y = get(b);
+        const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true });
+        return s.dir === "asc" ? c : -c;
+      });
+    }
+    return rows;
+  }
+
+  function csv(name, rows, cols, file) {
+    const cell = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const text = [cols.map((c) => c[0]).join(","), ...rows.map((r) => cols.map((c) => cell(c[1](r))).join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
+    a.download = file || `integritas-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function tiles() {
+    const s = state.summary;
+    if (!s) return "";
+    const p = s.payments;
+    return `<div class="tiles">
+      <div class="tile"><span>Accounts</span><b>${s.accounts.toLocaleString("en-NG")}</b></div>
+      <div class="tile"><span>Students</span><b>${s.students.toLocaleString("en-NG")}</b><small>${s.active_enrolments} active enrolment${s.active_enrolments === 1 ? "" : "s"}</small></div>
+      <div class="tile"><span>Enrolment Fees Received</span><b>${naira(p.enrolment_total)}</b><small>${p.enrolment_count} successful payment${p.enrolment_count === 1 ? "" : "s"}</small></div>
+      <div class="tile"><span>Certificate Fees Received</span><b>${naira(p.certificate_total)}</b><small>${p.certificate_count} paid</small></div>
+      <div class="tile"><span>Incomplete Payments</span><b>${p.pending_count + p.failed_count}</b><small>${p.pending_count} pending · ${p.failed_count} failed</small></div>
+      <div class="tile"><span>Certificates Issued</span><b>${s.certificates_issued}</b></div>
+    </div>`;
+  }
+
+  function list(name) {
+    const v = views[name];
+    const rows = filtered(name);
+    const sel = (f) => !f ? "" : `<select data-filter="${name}:${f.key}"><option value="">${f.label}</option>${f.options().map((o) => `<option value="${esc(o)}" ${state.f[name + ":" + f.key] === o ? "selected" : ""}>${esc(title(o))}</option>`).join("")}</select>`;
+    const s = state.sort[name];
+    const head = v.cols.map((c, i) => `<th class="${c[3] || ""}" data-sort="${i}" ${s && s.i === i ? `data-dir="${s.dir}"` : ""}>${c[0]}</th>`).join("");
+    const body = rows.length ? rows.map((r) => {
+      const href = v.link(r);
+      return `<tr class="${href ? "link" : ""}" ${href ? `data-href="${href}"` : ""}>${v.cols.map((c) => `<td class="${[c[3], c[4]].filter(Boolean).join(" ")}">${c[2](r)}</td>`).join("")}</tr>`;
+    }).join("") : `<tr><td colspan="${v.cols.length}" class="note">${v.rows().length ? "Nothing matches these filters." : `No ${v.label.toLowerCase()} recorded yet.`}</td></tr>`;
+    return `<div class="bar">
+        <input type="search" placeholder="Search ${v.label.toLowerCase()}" value="${esc(state.q[name] || "")}" data-search="${name}">
+        ${sel(v.filter)}${sel(v.filter2)}
+        <span class="count">${rows.length} of ${v.rows().length}</span>
+        <button class="btn" data-csv="${name}">Export CSV</button>
+      </div>
+      <div class="panel scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  function shell(active, inner) {
+    const n = (k) => (state[k] || []).length;
+    return `<h1>Records</h1><p class="sub">Every account, payment and student on the platform, read live from the database.</p>
+      ${tiles()}
+      <nav class="tabs">${Object.entries(views).map(([k, v]) => `<a href="#${k}" class="${active === k ? "on" : ""}">${v.label}<i>${n(k)}</i></a>`).join("")}</nav>
+      ${inner}`;
+  }
+
+  // ---------- one student's progress ----------
+  async function student(id) {
+    app.innerHTML = `<a class="back" href="#students">← All Students</a><div class="loading">Loading progress…</div>`;
+    let d;
+    try { d = await get(`/students/${encodeURIComponent(id)}`); } catch (e) { app.innerHTML = failure(e); return; }
+    const a = d.account;
+    const courses = d.courses.map((c) => {
+      const s = c.summary;
+      const mods = c.modules.length ? c.modules.map((m) => `<div class="module"><h3>${esc(m.title)}</h3>
+        <div class="panel scroll"><table><thead><tr><th>Lesson</th><th>Assessment</th><th class="num">Attempts</th><th class="num">Best Score</th><th>Result</th><th>Last Attempt</th></tr></thead><tbody>
+        ${m.lessons.map((l) => `<tr><td class="wrap">${esc(l.title)}</td>
+          <td>${l.assessed ? `${l.questions} question${l.questions === 1 ? "" : "s"}` : none("None")}</td>
+          <td class="num">${l.assessed ? l.attempts : ""}</td>
+          <td class="num">${l.best_score != null ? l.best_score + "%" : ""}</td>
+          <td>${!l.assessed ? none("Not assessed") : l.passed ? chip("passed") : l.attempts ? chip("failed") : none("Not attempted")}</td>
+          <td>${l.last_attempt ? when(l.last_attempt) : ""}</td></tr>`).join("")}
+        </tbody></table></div></div>`).join("") : `<p class="muted">This course has no published lessons yet.</p>`;
+      const proj = !s.has_project ? "None set" : s.project ? `${title(s.project.status)}${s.project.score_percent != null ? ` (${s.project.score_percent}%)` : ""}` : "Not submitted";
+      return `<div class="card"><div class="head"><h2>${esc(c.course)}</h2>${chip(s.complete ? "complete" : c.enrolment_status)}</div>
+        <div class="facts">
+          <div><span>Progress</span><b>${s.assessed_lessons ? `${s.percent}% · ${s.assessments_passed} of ${s.assessed_lessons} assessments passed` : "No assessments yet"}</b></div>
+          <div><span>Enrolled</span><b>${day(c.enrolled_at)}</b></div>
+          <div><span>Project</span><b>${esc(proj)}</b></div>
+          <div><span>Certificate</span><b>${c.certificate ? esc(title(c.certificate.status)) + (c.certificate.issued_at ? " · " + day(c.certificate.issued_at) : "") : "Not earned"}</b></div>
+          <div><span>Last Activity</span><b>${s.last_activity ? when(s.last_activity) : "No attempts yet"}</b></div>
+        </div>${mods}</div>`;
+    }).join("") || `<div class="card muted">This account has no enrolments.</div>`;
+    const pays = d.payments.length ? `<div class="panel scroll"><table><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Course</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>
+      ${d.payments.map((p) => `<tr><td>${when(p.date)}</td><td><code>${esc(p.reference)}</code></td><td>${p.kind === "certificate" ? "Certificate Fee" : "Enrolment Fee"}</td><td class="wrap">${esc(p.course)}</td><td class="num">${naira(p.amount)}</td><td>${chip(p.status)}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted">No payments recorded.</p>`;
+    app.innerHTML = `<a class="back" href="#students">← All Students</a>
+      <div class="card"><div class="head"><h1 style="margin:0">${esc(a.name)}</h1><button class="btn" id="exp">Export Progress CSV</button></div>
+        <div class="facts">
+          <div><span>Email</span><b>${esc(a.email)}</b></div>
+          <div><span>Phone</span><b>${a.phone ? esc(a.phone) : "Not recorded"}</b></div>
+          <div><span>Joined</span><b>${day(a.date_joined)}</b></div>
+          <div><span>Last Sign-In</span><b>${a.last_login ? when(a.last_login) : "Never"}</b></div>
+          <div><span>Account</span><b>${a.is_active ? "Active" : "Suspended"}</b></div>
+        </div></div>
+      ${courses}
+      <div class="card"><div class="head"><h2>Payments</h2></div>${pays}</div>`;
+    document.getElementById("exp").onclick = () => {
+      const rows = d.courses.flatMap((c) => c.modules.flatMap((m) => m.lessons.map((l) => ({ c, m, l }))));
+      csv("progress", rows, [["Course", (r) => r.c.course], ["Module", (r) => r.m.title], ["Lesson", (r) => r.l.title],
+        ["Assessed", (r) => r.l.assessed ? "yes" : "no"], ["Attempts", (r) => r.l.attempts], ["Best Score", (r) => r.l.best_score ?? ""],
+        ["Passed", (r) => r.l.assessed ? (r.l.passed ? "yes" : "no") : ""], ["Last Attempt", (r) => r.l.last_attempt || ""]],
+        `integritas-progress-${a.name.replace(/\W+/g, "-").toLowerCase()}.csv`);
+    };
+    scrollTo(0, 0);
+  }
+
+  // ---------- routing ----------
+  async function load() {
+    const [summary, accounts, payments, students] = await Promise.all([get("/summary"), get("/accounts"), get("/payments"), get("/students")]);
+    Object.assign(state, { summary, accounts: accounts.data, payments: payments.data, students: students.data });
+  }
+
+  function render() {
+    const h = location.hash.slice(1) || "students";
+    if (h.startsWith("student/")) return student(h.split("/")[1]);
+    const name = views[h] ? h : "students";
+    app.innerHTML = shell(name, list(name));
+  }
+
+  app.addEventListener("input", (e) => {
+    const n = e.target.dataset.search;
+    if (n) { state.q[n] = e.target.value; const pos = e.target.selectionStart; render(); const el = app.querySelector(`[data-search="${n}"]`); el.focus(); el.setSelectionRange(pos, pos); }
+  });
+  app.addEventListener("change", (e) => { const f = e.target.dataset.filter; if (f) { state.f[f] = e.target.value; render(); } });
+  app.addEventListener("click", (e) => {
+    const th = e.target.closest("th[data-sort]");
+    if (th) {
+      const name = location.hash.slice(1) || "students", i = +th.dataset.sort, cur = state.sort[name];
+      state.sort[name] = { i, dir: cur && cur.i === i && cur.dir === "asc" ? "desc" : "asc" }; render(); return;
+    }
+    const b = e.target.closest("[data-csv]");
+    if (b) { const n = b.dataset.csv; csv(n, filtered(n), views[n].csv); return; }
+    const tr = e.target.closest("tr[data-href]");
+    if (tr && !e.target.closest("a")) location.hash = tr.dataset.href;
+  });
+  addEventListener("hashchange", render);
+
+  load().then(render).catch((e) => { app.innerHTML = failure(e); });
+})();
+</script>
+</body>
+</html>
