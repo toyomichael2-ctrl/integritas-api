@@ -112,3 +112,11 @@ class RecordsChecks(TestCase):
         self.assertEqual((p['progress_percent'], p['lessons_completed'], p['total_lessons'], p['complete']), (50, 1, 2, False))
         e = c.get('/api/v1/me/enrolments').json()[0]
         self.assertEqual((e['progress_percent'], e['complete']), (50, False))
+
+
+    def test_admin_can_set_project_brief(self):
+        c = self.client_for(self.admin)
+        r = c.patch(f'/api/v1/admin/courses/{self.course.id}', {'project_brief': 'New brief'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.project_brief, 'New brief')

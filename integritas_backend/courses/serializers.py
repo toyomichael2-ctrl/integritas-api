@@ -95,7 +95,7 @@ class CourseSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'slug', 'description', 'summary', 'track',
             'level', 'language', 'price', 'currency', 'duration_minutes',
-            'thumbnail_url', 'video_url', 'status', 'instructor', 'modules'
+            'thumbnail_url', 'video_url', 'status', 'instructor', 'project_brief', 'modules'
         ]
 
     def get_modules(self, obj):
