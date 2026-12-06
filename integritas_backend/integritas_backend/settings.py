@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'enrollments',
     'site_settings',
     'certificates',
+    'records',
 ]
 
 MIDDLEWARE = [

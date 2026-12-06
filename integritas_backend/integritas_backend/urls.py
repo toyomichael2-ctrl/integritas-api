@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/v1/auth/', include('authentication.urls')),
     path('api/v1/lms/', include('courses.urls')),
     path('api/v1/catalogue/', include('courses.urls')), # route catalogue endpoint calls too
+    path('api/v1/admin/records/', include('records.urls')),
     path('api/v1/admin/', include('courses.urls')), # route admin courses calls too
     path('api/v1/admin/tutors', AdminTutorsView.as_view(), name='admin_tutors'),
     path('api/v1/admin/foundational-tutors', AdminFoundationalTutorsView.as_view(), name='admin_foundational_tutors'),
