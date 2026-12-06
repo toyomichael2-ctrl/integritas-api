@@ -379,7 +379,8 @@ class AdminStaffView(views.APIView):
             last_name=last_name,
             phone=phone,
             role=role,
-            is_staff=True
+            # Django staff status makes an account a full administrator, so only admin roles get it
+            is_staff=role in ('admin', 'super_admin')
         )
         
         profile = Profile.objects.create(
