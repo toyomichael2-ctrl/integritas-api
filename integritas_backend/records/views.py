@@ -69,7 +69,9 @@ class SummaryView(views.APIView):
                 'enrolment_total': _money(tx_ok.aggregate(s=Sum('amount'))['s']),
                 'certificate_count': certs_paid.count(),
                 'certificate_total': _money(certs_paid.aggregate(s=Sum('amount_paid'))['s']),
-                'pending_count': Transaction.objects.filter(status='pending').count(),
+                # enrolment payments and certificate fees started but not paid
+                'pending_count': Transaction.objects.filter(status='pending').count() + Certificate.objects.filter(
+                    paid_at__isnull=True, payment_reference__isnull=False).exclude(payment_reference='').count(),
                 'failed_count': Transaction.objects.filter(status='failed').count(),
             },
             'certificates_issued': Certificate.objects.filter(status='issued').count(),

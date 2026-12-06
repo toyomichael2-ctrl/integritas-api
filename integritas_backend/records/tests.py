@@ -120,3 +120,9 @@ class RecordsChecks(TestCase):
         self.assertEqual(r.status_code, 200)
         self.course.refresh_from_db()
         self.assertEqual(self.course.project_brief, 'New brief')
+
+
+    def test_pending_certificate_fee_counts_as_incomplete(self):
+        Certificate.objects.create(user=self.ben, course=self.course, status='awaiting_payment', fee=Decimal('10000'), payment_reference='C2')
+        s = self.client_for(self.admin).get(API + '/summary').json()
+        self.assertEqual(s['payments']['pending_count'], 1)
