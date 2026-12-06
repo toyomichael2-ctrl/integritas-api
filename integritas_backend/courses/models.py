@@ -1,4 +1,5 @@
 from django.db import models
+from .storage import project_file_storage
 from django.utils.text import slugify
 from django.conf import settings
 
@@ -152,7 +153,7 @@ class ProjectSubmission(models.Model):
 
 class ProjectSubmissionFile(models.Model):
     submission = models.ForeignKey(ProjectSubmission, on_delete=models.CASCADE, related_name='files')
-    file = models.FileField(upload_to='project_submissions/')
+    file = models.FileField(upload_to='project_submissions/', storage=project_file_storage)
     name = models.CharField(max_length=255)
     size_bytes = models.PositiveIntegerField(default=0)
     scan_status = models.CharField(max_length=20, default='clean')

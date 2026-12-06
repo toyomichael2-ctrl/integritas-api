@@ -478,12 +478,8 @@ class LearnerCourseProjectView(views.APIView):
     def get(self, request, course_slug):
         course = get_object_or_404(Course, slug=course_slug)
         
-        brief = course.project_brief or "Design and implement a complete solution demonstrating key learnings from the course."
-        requirements = course.project_requirements or [
-            "Use clear architectural patterns.",
-            "Write comprehensive tests.",
-            "Include documentation explaining setup and usage instructions."
-        ]
+        brief = course.project_brief or ""
+        requirements = course.project_requirements or []
         
         sub = ProjectSubmission.objects.filter(course=course, user=request.user).first()
         sub_data = None
