@@ -1,0 +1,10 @@
+{
+  // The management app (admin, tutor and organization tools), served from Cloudflare
+  // at admin.theintegritas.org. Build: npm ci && npm run build. Deploy: npx wrangler deploy.
+  "name": "integritas-admin",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
