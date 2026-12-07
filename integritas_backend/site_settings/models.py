@@ -35,3 +35,24 @@ class SiteSettings(models.Model):
         """Always return the singleton settings object (creates it if missing)."""
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class Donation(models.Model):
+    """A gift made through the Support The Mission page, paid through Paystack."""
+    STATUS_CHOICES = (('pending', 'Pending'), ('success', 'Success'), ('failed', 'Failed'))
+    reference = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=200)
+    email = models.EmailField()
+    organization = models.CharField(max_length=200, blank=True, default='')
+    note = models.TextField(blank=True, default='')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=8, default='NGN')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.reference} {self.name} {self.amount}'

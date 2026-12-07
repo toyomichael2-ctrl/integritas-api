@@ -124,6 +124,13 @@ class PaymentsView(views.APIView):
                 'email': c.user.email,
                 'course': c.course_title or c.course.title,
             })
+        from site_settings.models import Donation
+        for g in Donation.objects.order_by('-created_at'):
+            rows.append({
+                'kind': 'donation', 'reference': g.reference, 'status': g.status, 'amount': _money(g.amount),
+                'currency': g.currency, 'method': 'Paystack', 'date': g.paid_at or g.created_at,
+                'user_id': None, 'name': g.name, 'email': g.email, 'course': g.organization or '',
+            })
         rows.sort(key=lambda r: r['date'], reverse=True)
         return Response({'data': rows})
 

@@ -158,6 +158,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'auth': '60/hour',
         'password_reset': '10/hour',
+        'contact': '20/hour',
     },
     # Render sits in front of the app: the client address is the last X-Forwarded-For entry
     'NUM_PROXIES': 1,
