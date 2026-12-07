@@ -26,6 +26,7 @@ from enrollments.views import (
     ExpertCourseEnrolView
 )
 from courses.views import (
+    BunnyUploadView, BunnyStatusView,
     CategoryListView, CategoryDetailView, LearnerCourseProjectView,
     AdminProjectSubmissionsView, AdminProjectSubmissionDetailView,
     AdminProjectSubmissionGradeView, LearnerCourseProgressView,
@@ -40,6 +41,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     
     # API endpoints under v1 namespace
+    path('api/v1/admin/media/bunny', BunnyUploadView.as_view(), name='admin_bunny_upload'),
+    path('api/v1/admin/media/bunny/<str:video_id>', BunnyStatusView.as_view(), name='admin_bunny_status'),
     path('api/v1/auth/', include('authentication.urls')),
     path('api/v1/lms/', include('courses.urls')),
     path('api/v1/catalogue/', include('courses.urls')), # route catalogue endpoint calls too

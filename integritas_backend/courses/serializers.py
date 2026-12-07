@@ -1,3 +1,4 @@
+from . import bunny
 from rest_framework import serializers
 from .models import Course, Module, Lesson
 from .access import MEDIA_FIELDS
@@ -64,6 +65,8 @@ class LessonSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        if data.get('video_url'):
+            data['video_url'] = bunny.signed(data['video_url'])
         if not _full(self):
             # Lesson media reach learners only through the enrolment-checked learner endpoints
             for field in MEDIA_FIELDS:
@@ -106,6 +109,8 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        if data.get('video_url'):
+            data['video_url'] = bunny.signed(data['video_url'])
         if not _full(self):
             # An Exemplar class's video is the paid content itself
             data.pop('video_url', None)

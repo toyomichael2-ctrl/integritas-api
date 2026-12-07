@@ -192,6 +192,11 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 # Paystack Payment Gateway Integration settings
 PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY')
 
+# Bunny Stream (lesson and class videos): library id, library API key, and the token key that signs playback
+BUNNY_LIBRARY_ID = os.getenv('BUNNY_LIBRARY_ID', '')
+BUNNY_API_KEY = os.getenv('BUNNY_API_KEY', '')
+BUNNY_TOKEN_KEY = os.getenv('BUNNY_TOKEN_KEY', '')
+
 # Cloudinary — individual env var references (used by site_settings/views.py signature generator)
 CLOUDINARY_CLOUD_NAME = os.getenv('CLOUDINARY_CLOUD_NAME', '')
 CLOUDINARY_API_KEY = os.getenv('CLOUDINARY_API_KEY', '')

@@ -799,7 +799,8 @@ class LearnerLessonPlaybackUrlView(views.APIView):
         allowed, reason = lesson_access(request.user, lesson)
         if not allowed:
             return Response({'message': reason}, status=status.HTTP_403_FORBIDDEN)
-        video_url = lesson.video_url or ""
+        from . import bunny
+        video_url = bunny.signed(lesson.video_url or "")
         return Response({
             "url": video_url,
             "playback_url": video_url,
@@ -935,3 +936,38 @@ class CourseAIImportSaveView(views.APIView):
 
 
 
+
+
+class BunnyUploadView(views.APIView):
+    """GET  /admin/media/bunny: whether lesson videos go to Bunny Stream.
+    POST /admin/media/bunny {title}: creates the video at Bunny and returns a signed upload ticket."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        from . import bunny
+        return Response({'configured': bunny.configured()})
+
+    def post(self, request):
+        from . import bunny
+        if not bunny.configured():
+            return Response({'message': 'Bunny Stream is not set up on the server.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        try:
+            video_id = bunny.create_video(str(request.data.get('title') or 'Lesson video'))
+        except Exception:
+            return Response({'message': 'Bunny Stream did not accept the new video. Try again in a minute.'},
+                            status=status.HTTP_502_BAD_GATEWAY)
+        return Response(bunny.upload_ticket(video_id), status=status.HTTP_201_CREATED)
+
+
+class BunnyStatusView(views.APIView):
+    """GET /admin/media/bunny/{video_id}: Bunny's processing state for an uploaded video."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request, video_id):
+        from . import bunny
+        if not bunny.configured():
+            return Response({'message': 'Bunny Stream is not set up on the server.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        try:
+            return Response(bunny.video_status(video_id))
+        except Exception:
+            return Response({'message': 'Could not read the video from Bunny Stream.'}, status=status.HTTP_502_BAD_GATEWAY)
