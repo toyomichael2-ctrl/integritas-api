@@ -47,6 +47,7 @@ def summary(user, course, lessons=None, results=None):
     complete = bool(assessed or has_project) and passed == len(assessed) and (
         not has_project or (project or {}).get('status') == 'passed')
     return {
+        'passed_lesson_ids': [l.id for l in assessed if results.get(l.id, {}).get('passes')],
         'lessons': len(lessons),
         'assessed_lessons': len(assessed),
         'assessments_passed': passed,

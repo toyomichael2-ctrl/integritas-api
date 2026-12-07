@@ -751,6 +751,9 @@ class LearnerCourseProgressView(views.APIView):
             'lessons_completed': s['assessments_passed'],
             'total_lessons': s['assessed_lessons'],
             'complete': s['complete'],
+            'passed_lesson_ids': s['passed_lesson_ids'],
+            'has_project': s['has_project'],
+            'project_status': (s['project'] or {}).get('status'),
             'course': {'id': course.id, 'slug': course.slug, 'title': course.title, 'track': course.track, 'price': str(course.price)},
             'enrolment': {
                 'id': enrollment.id,
